@@ -1,0 +1,80 @@
+[submodule "tools/med17-edc17/medc17-checksum-tool"]
+	path = tools/med17-edc17/medc17-checksum-tool
+	shallow = true
+	url = https://github.com/ConnorHowell/medc17-checksum-tool
+[submodule "tools/med17-edc17/bosch-med17-block-reader"]
+	path = tools/med17-edc17/bosch-med17-block-reader
+	shallow = true
+	url = https://github.com/fanyi3315/bosch-med17-block-reader
+[submodule "tools/med17-edc17/GlobalsFinder"]
+	path = tools/med17-edc17/GlobalsFinder
+	shallow = true
+	url = https://github.com/EliasTuning/GlobalsFinder
+[submodule "tools/med17-edc17/IDA-PRO---MED17-python-script"]
+	path = tools/med17-edc17/IDA-PRO---MED17-python-script
+	shallow = true
+	url = https://github.com/fknbrkn/IDA-PRO---MED17-python-script
+[submodule "tools/med17-edc17/med17-CALLA-instrtuction-calculator"]
+	path = tools/med17-edc17/med17-CALLA-instrtuction-calculator
+	shallow = true
+	url = https://github.com/fknbrkn/med17-CALLA-instrtuction-calculator
+[submodule "tools/med17-edc17/info_EDC17C84_checksum"]
+	path = tools/med17-edc17/info_EDC17C84_checksum
+	shallow = true
+	url = https://github.com/AlekseyMamontov/info_EDC17C84_checksum
+[submodule "tools/med17-edc17/edc17cp42-checksum"]
+	path = tools/med17-edc17/edc17cp42-checksum
+	shallow = true
+	url = https://github.com/3globys-jpg/edc17cp42-checksum
+[submodule "tools/maps-editors/openremap-core"]
+	path = tools/maps-editors/openremap-core
+	shallow = true
+	url = https://github.com/v-arapidis/openremap-core
+[submodule "tools/maps-editors/ECU-Studio-AI"]
+	path = tools/maps-editors/ECU-Studio-AI
+	shallow = true
+	url = https://github.com/PCTestAdmin/ECU-Studio-AI
+[submodule "tools/maps-editors/ZedSuite"]
+	path = tools/maps-editors/ZedSuite
+	shallow = true
+	url = https://github.com/LeZed97/ZedSuite
+[submodule "tools/maps-editors/LinOLS"]
+	path = tools/maps-editors/LinOLS
+	shallow = true
+	url = https://github.com/2CRPerformance/LinOLS
+[submodule "tools/maps-editors/ols-parser"]
+	path = tools/maps-editors/ols-parser
+	shallow = true
+	url = https://github.com/jinglinsen/ols-parser
+[submodule "tools/maps-editors/winols-mcp"]
+	path = tools/maps-editors/winols-mcp
+	shallow = true
+	url = https://github.com/NXT-Tronic/winols-mcp
+[submodule "tools/maps-editors/a2l2xdf"]
+	path = tools/maps-editors/a2l2xdf
+	shallow = true
+	url = https://github.com/bri3d/a2l2xdf
+[submodule "tools/maps-editors/a2llib"]
+	path = tools/maps-editors/a2llib
+	shallow = true
+	url = https://github.com/ihedvall/a2llib
+[submodule "tools/maps-editors/a2lparser"]
+	path = tools/maps-editors/a2lparser
+	shallow = true
+	url = https://github.com/mrom1/a2lparser
+[submodule "tools/tricore/ghidra-tc1797"]
+	path = tools/tricore/ghidra-tc1797
+	shallow = true
+	url = https://github.com/christianobora/ghidra-tc1797
+[submodule "tools/tricore/ghidra_tc1797"]
+	path = tools/tricore/ghidra_tc1797
+	shallow = true
+	url = https://github.com/markusheitz/ghidra_tc1797
+[submodule "tools/tricore/TC1791_CAN_BSL"]
+	path = tools/tricore/TC1791_CAN_BSL
+	shallow = true
+	url = https://github.com/bri3d/TC1791_CAN_BSL
+[submodule "tools/tricore/Simos18_SBOOT"]
+	path = tools/tricore/Simos18_SBOOT
+	shallow = true
+	url = https://github.com/bri3d/Simos18_SBOOT
