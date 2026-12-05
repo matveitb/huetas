@@ -3,7 +3,7 @@
 #include <string>
 
 enum class CmdType {
-  Unknown, Status, Help, Stop, Start, HeatMode, VentMode, Target,
+  Unknown, Status, Help, Stop, Start, HeatMode, VentMode, CellarFanMode, Target,
   Sensors, AssignSensor, Report, Test, Reboot
 };
 enum class SensorRole { None, Cellar, Gun, Car };

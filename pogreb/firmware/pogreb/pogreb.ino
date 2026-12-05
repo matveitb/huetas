@@ -44,6 +44,10 @@ VentController vent(VentParams{
     VENT_ON_DTD, VENT_OFF_DTD, VENT_RH_ON, VENT_RH_OFF,
     VENT_MIN_SWITCH_S, VENT_FROST_C, VENT_FROST_MAX_ON_PER_HOUR_S});
 
+CellarFanController cellarFan(CellarFanParams{
+    CELLAR_FAN_GARAGE_RH_ON, CELLAR_FAN_GARAGE_RH_OFF, CELLAR_FAN_CELLAR_RH_MIN,
+    VENT_MIN_SWITCH_S, CELLAR_FAN_MAX_ON_PER_HOUR_S});
+
 // ---------------- Измерения ----------------
 enum { ROLE_CELLAR = 0, ROLE_GUN = 1, ROLE_CAR = 2 };
 static const char* const ROLE_NAME[3] = {"погреб", "выход пушки", "кузов"};
@@ -63,8 +67,11 @@ struct Sys {
   float cellarC = NAN;  // температура погреба для регулятора
   bool  cellarOk = false;
   float tdGarage = NAN, tdOut = NAN;
-  bool  gun = false, purge = false, fan = false;
+  bool  gun = false, purge = false, fan = false, cfan = false;
 } S;
+
+bool     psuOn = false;     // включены ли 12 В блока ATX
+uint32_t psuNeedMs = 0;     // когда 12 В были нужны в последний раз
 
 // ---------------- Режимы ----------------
 float  targetC = DEFAULT_TARGET_C;
@@ -72,6 +79,7 @@ bool   stopped = false;
 bool   fireLock = false;
 OpMode heatMode = OpMode::Auto;
 OpMode ventMode = OpMode::Auto;
+OpMode cellarFanMode = OpMode::Auto;
 
 // DS18B20: адреса по ролям и найденные на шине
 DeviceAddress roleAddr[3];
@@ -138,7 +146,8 @@ static bool   mainsRaw();
 static void   mainsStep();
 static void   controlStep();
 static void   alarmsStep();
-static void   applyOutputs(bool gun, bool purge, bool fan);
+static void   applyOutputs(bool gun, bool purge, bool fan, bool cfan);
+static void   psuWrite(bool on);
 static void   queueSmsTo(const String& to, const String& text);
 static void   queueSmsAll(const String& text);
 static void   flushOneSms();
@@ -157,9 +166,13 @@ void setup() {
   pinMode(PIN_RELAY_GUN, OUTPUT);
   pinMode(PIN_RELAY_PURGE, OUTPUT);
   pinMode(PIN_RELAY_VENT, OUTPUT);
+  pinMode(PIN_RELAY_CELLAR_FAN, OUTPUT);
+  pinMode(PIN_PSU_ON, OUTPUT);
   relayWrite(PIN_RELAY_GUN, false);
   relayWrite(PIN_RELAY_PURGE, false);
   relayWrite(PIN_RELAY_VENT, false);
+  relayWrite(PIN_RELAY_CELLAR_FAN, false);
+  psuWrite(false);
 
   Serial.begin(115200);
   delay(300);
@@ -264,6 +277,8 @@ void loop() {
 static uint32_t nowS() { return (uint32_t)(esp_timer_get_time() / 1000000LL); }
 
 static void relayWrite(int pin, bool on) { digitalWrite(pin, (on == RELAY_ACTIVE_HIGH) ? HIGH : LOW); }
+
+static void psuWrite(bool on) { digitalWrite(PIN_PSU_ON, (on == PSU_ON_ACTIVE_HIGH) ? HIGH : LOW); }
 
 static void setupWatchdog() {
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -451,7 +466,18 @@ static void mainsStep() {
 // =====================================================================
 //  Управление
 // =====================================================================
-static void applyOutputs(bool gun, bool purge, bool fan) {
+static void applyOutputs(bool gun, bool purge, bool fan, bool cfan) {
+  // Кулерам нужны 12 В: сначала включаем блок ATX и ждём, пока напряжение установится.
+  const bool need12 = USE_ATX_PSU && (purge || fan || cfan);
+  if (need12) {
+    psuNeedMs = millis();
+    if (!psuOn) {
+      psuWrite(true);
+      psuOn = true;
+      Serial.println("Блок ATX: 12 В вкл");
+      delay(PSU_SETTLE_MS);
+    }
+  }
   if (purge != S.purge) {  // кулер включаем раньше, чем выключаем пушку
     relayWrite(PIN_RELAY_PURGE, purge);
     S.purge = purge;
@@ -466,6 +492,16 @@ static void applyOutputs(bool gun, bool purge, bool fan) {
     relayWrite(PIN_RELAY_VENT, fan);
     S.fan = fan;
     Serial.println(fan ? "Вытяжка: вкл" : "Вытяжка: выкл");
+  }
+  if (cfan != S.cfan) {
+    relayWrite(PIN_RELAY_CELLAR_FAN, cfan);
+    S.cfan = cfan;
+    Serial.println(cfan ? "Кулер в трубе погреба: вкл" : "Кулер в трубе погреба: выкл");
+  }
+  if (!need12 && psuOn && millis() - psuNeedMs > PSU_OFF_DELAY_MS) {
+    psuWrite(false);
+    psuOn = false;
+    Serial.println("Блок ATX: 12 В выкл");
   }
 }
 
@@ -484,7 +520,7 @@ static void controlStep() {
     fireLock = true;
     prefs.putBool("fire", true);
     heat.lockFire();
-    applyOutputs(false, false, false);
+    applyOutputs(false, false, false, false);
     queueSmsAll("ТРЕВОГА! Возможен пожар в погребе: " + fmtT(S.cellarC, S.cellarOk) + ", выход пушки " +
                 fmtT(outlet.v, outlet.ok) + ". Всё отключено. После проверки отправьте «пуск».");
   }
@@ -508,7 +544,12 @@ static void controlStep() {
                       S.mains, stopped || fireLock, ventMode};
   const bool fan = vent.step(vi);
 
-  applyOutputs(ho.gun, ho.purge && !fireLock, fan && !fireLock);
+  const CellarFanInputs ci{now, CELLAR_FAN_INSTALLED, S.garageRH.ok && S.cellarRH.ok && S.cellarOk,
+                           S.garageRH.v, S.cellarRH.v, S.cellarC, targetC,
+                           heat.state() == HeatState::Heating, S.mains, stopped || fireLock, cellarFanMode};
+  const bool cfan = cellarFan.step(ci);
+
+  applyOutputs(ho.gun, ho.purge && !fireLock, fan && !fireLock, cfan && !fireLock);
 }
 
 // =====================================================================
@@ -630,6 +671,9 @@ static String statusText() {
   s += "Кузов " + fmtT(S.dsT[ROLE_CAR].v, S.dsT[ROLE_CAR].ok) + "\n";
   s += "Вытяжка: " + String(S.fan ? "вкл" : "выкл") +
        (ventMode != OpMode::Auto ? String(" (вручную)") : String("")) + ", за сутки " + fmtDur(fanSecDay) + "\n";
+  if (CELLAR_FAN_INSTALLED)
+    s += "Труба погреба: " + String(S.cfan ? "вкл" : "выкл") +
+         (cellarFanMode != OpMode::Auto ? String(" (вручную)") : String("")) + "\n";
   s += "220 В: " + String(S.mains ? "есть" : "НЕТ") + ", АКБ " + fmtNum(S.vbat, 2) + " В\n";
   s += "Цель " + fmtT(targetC) + (stopped ? String(", СТОП") : String("")) + ", сигнал " + String(modemCsq) + "/31";
   return s;
@@ -690,8 +734,8 @@ static String resetReasonText() {
 }
 
 static const char* HELP_TEXT =
-    "Команды: статус, отчёт, тест, стоп, пуск, обогрев вкл/выкл/авто, вытяжка вкл/выкл/авто, цель 3, "
-    "датчики, датчик погреб/пушка/кузов N, перезагрузка.";
+    "Команды: статус, отчёт, тест, стоп, пуск, обогрев вкл/выкл/авто, вытяжка вкл/выкл/авто, "
+    "вытяжка погреба вкл/выкл/авто, цель 3, датчики, датчик погреб/пушка/кузов N, перезагрузка.";
 
 // =====================================================================
 //  Команды (SMS и монитор порта)
@@ -717,6 +761,7 @@ static String executeCommand(const String& raw) {
       prefs.putBool("stopped", true);
       heatMode = OpMode::Auto;
       ventMode = OpMode::Auto;
+      cellarFanMode = OpMode::Auto;
       return String("Всё остановлено: пушка (с продувкой) и вытяжка выключены. Чтобы возобновить, отправьте «пуск».");
 
     case CmdType::Start:
@@ -729,6 +774,7 @@ static String executeCommand(const String& raw) {
       }
       heatMode = OpMode::Auto;
       ventMode = OpMode::Auto;
+      cellarFanMode = OpMode::Auto;
       return "Автоматический режим включён. " + shortStatus();
 
     case CmdType::HeatMode:
@@ -740,6 +786,13 @@ static String executeCommand(const String& raw) {
     case CmdType::VentMode:
       ventMode = (OpMode)c.mode;
       return "Вытяжка: " + modeName(ventMode) + (stopped ? String(". Действует СТОП — отправьте «пуск».") : String("."));
+
+    case CmdType::CellarFanMode:
+      if (!CELLAR_FAN_INSTALLED)
+        return String("Кулер в трубе погреба не подключён. Когда поставите, включите CELLAR_FAN_INSTALLED в config.h.");
+      cellarFanMode = (OpMode)c.mode;
+      return "Кулер в трубе погреба: " + modeName(cellarFanMode) +
+             (stopped ? String(". Действует СТОП — отправьте «пуск».") : String("."));
 
     case CmdType::Target:
       if (c.value < 0.5f || c.value > 10.0f) return String("Цель должна быть от 0,5 до 10 °C.");

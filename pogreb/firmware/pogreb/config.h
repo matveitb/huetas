@@ -48,7 +48,11 @@ static const int PIN_MODEM_TX    = 27;
 static const int PIN_MODEM_RST   = 5;
 static const int PIN_MODEM_PWKEY = 4;
 static const int PIN_MODEM_POWER = 23;  // ключ питания модема на плате
+static const int PIN_PSU_ON      = 12;  // оптрон PC817 → PS_ON блока ATX
+static const int PIN_RELAY_CELLAR_FAN = 15;  // реле 4 — кулер в трубе погреба
 #else
+static const int PIN_PSU_ON      = 18;  // оптрон PC817 → PS_ON блока ATX
+static const int PIN_RELAY_CELLAR_FAN = 19;  // реле 4 — кулер в трубе погреба
 static const int PIN_ONEWIRE     = 13;  // DS18B20 ×3, подтяжка 4,7 кОм к 3V3
 static const int PIN_RELAY_GUN   = 26;  // реле 30 А — пушка
 static const int PIN_RELAY_PURGE = 27;  // реле 10 А — кулер продувки
@@ -113,6 +117,22 @@ static const float    VENT_FROST_C    = -20.0f; // в сильный мороз 
 static const uint32_t VENT_FROST_MAX_ON_PER_HOUR_S = 10 * 60;
 static const float    CAR_CONDENSATION_MARGIN_C = 1.0f;
 static const float    GARAGE_DAMP_RH  = 75.0f;
+
+// ---------------- Блок питания ATX и кулеры 12 В ----------------
+// Дежурные 5 В блока питают контроллер всегда. 12 В для кулеров ESP32
+// включает через оптрон PC817 и провод PS_ON, только когда кулер нужен.
+static const bool     USE_ATX_PSU        = true;
+static const bool     PSU_ON_ACTIVE_HIGH = true;    // высокий уровень на ножке — блок включён
+static const uint32_t PSU_SETTLE_MS      = 700;     // подождать, пока появятся 12 В
+static const uint32_t PSU_OFF_DELAY_MS   = 20000;   // выключить блок через 20 с после последнего кулера
+
+// ---------------- Кулер в трубе погреба (реле 4, по желанию) ----------------
+// Помогает тяге, чтобы сырость погреба уходила на улицу, а не в гараж.
+static const bool     CELLAR_FAN_INSTALLED       = false;  // поставьте true, когда подключите
+static const float    CELLAR_FAN_GARAGE_RH_ON    = 65.0f;  // включать, если в гараже влажнее
+static const float    CELLAR_FAN_GARAGE_RH_OFF   = 58.0f;
+static const float    CELLAR_FAN_CELLAR_RH_MIN   = 85.0f;  // не пересушивать овощи
+static const uint32_t CELLAR_FAN_MAX_ON_PER_HOUR_S = 30 * 60;
 
 // ---------------- Питание ----------------
 static const uint32_t MAINS_PRESENT_MV = 1500;  // на GPIO34 при наличии 5 В около 3000 мВ

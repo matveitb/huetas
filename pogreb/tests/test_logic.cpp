@@ -226,6 +226,64 @@ static void testVent() {
   CHECK(!s.step(bad));
 }
 
+static void testCellarFan() {
+  const CellarFanParams p{65.0f, 58.0f, 85.0f, 300, 1800};
+  CellarFanInputs in{};
+  in.nowS = 0;
+  in.installed = true;
+  in.sensorsOk = true;
+  in.garageRh = 75.0f;
+  in.cellarRh = 92.0f;
+  in.cellarC = 3.5f;
+  in.targetC = 3.0f;
+  in.heating = false;
+  in.mainsOk = true;
+  in.stopped = false;
+  in.mode = OpMode::Auto;
+
+  CellarFanController f(p);
+  CHECK(!f.step(in));  // первые 5 минут не переключаемся
+  in.nowS = 300;
+  CHECK(f.step(in));   // гараж сырой, погреб в норме — включаем
+  in.nowS = 1000;
+  in.heating = true;
+  CHECK(!f.step(in));  // пушка греет — сразу выключаем
+  in.heating = false;
+  in.nowS = 1400;
+  CHECK(f.step(in));
+  in.nowS = 2499;      // 700 + 1099 с работы за час
+  CHECK(f.step(in));
+  in.nowS = 2501;      // 1801 с — лимит 30 минут в час
+  CHECK(!f.step(in));
+
+  CellarFanController g(p);  // погреб холоднее цели — не включать
+  in.nowS = 0;
+  in.cellarC = 2.0f;
+  g.step(in);
+  in.nowS = 400;
+  CHECK(!g.step(in));
+
+  CellarFanController h(p);  // кулер не подключён
+  in.cellarC = 3.5f;
+  in.installed = false;
+  in.nowS = 0;
+  h.step(in);
+  in.nowS = 400;
+  CHECK(!h.step(in));
+
+  CellarFanController k(p);  // в погребе уже сухо — овощи не пересушиваем
+  in.installed = true;
+  in.cellarRh = 80.0f;
+  in.nowS = 0;
+  k.step(in);
+  in.nowS = 400;
+  CHECK(!k.step(in));
+
+  CellarFanController m(p);  // вручную — сразу
+  in.mode = OpMode::On;
+  CHECK(m.step(in));
+}
+
 static void testAlarm() {
   AlarmTracker a;
   CHECK(a.update(true, false, 0, 600, 3600) == AlarmEvent::None);
@@ -305,6 +363,14 @@ static void testCommands() {
   c = parseCommand("вытяжка авто");
   CHECK(c.type == CmdType::VentMode && c.mode == 0);
   CHECK(parseCommand("вытяжка").type == CmdType::Unknown);
+  c = parseCommand("вытяжка погреба вкл");
+  CHECK(c.type == CmdType::CellarFanMode && c.mode == 1);
+  c = parseCommand("труба авто");
+  CHECK(c.type == CmdType::CellarFanMode && c.mode == 0);
+  CHECK(parseCommand("вытяжка погреба").type == CmdType::Unknown);
+  CHECK(parseCommand("труба").type == CmdType::Unknown);
+  c = parseCommand("вытяжка выкл");
+  CHECK(c.type == CmdType::VentMode && c.mode == -1);
 
   c = parseCommand("цель 2,5");
   CHECK(c.type == CmdType::Target && std::fabs(c.value - 2.5f) < 1e-6f);
@@ -333,6 +399,7 @@ int main() {
   testHeatPurgeLimits();
   testHeatSafety();
   testVent();
+  testCellarFan();
   testAlarm();
   testText();
   testPdu();

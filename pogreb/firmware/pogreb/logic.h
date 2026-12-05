@@ -105,6 +105,42 @@ class VentController {
   uint32_t   lastSwitch_ = 0, hourStart_ = 0, onThisHour_ = 0, lastStep_ = 0;
 };
 
+// ---------------- Кулер в трубе погреба ----------------
+// Включается, когда гараж сырой, а погреб не холоднее цели и не пересушен.
+struct CellarFanParams {
+  float    garageRhOn;
+  float    garageRhOff;
+  float    cellarRhMin;
+  uint32_t minSwitchS;
+  uint32_t maxOnPerHourS;
+};
+
+struct CellarFanInputs {
+  uint32_t nowS;
+  bool     installed;
+  bool     sensorsOk;
+  float    garageRh;
+  float    cellarRh;
+  float    cellarC;
+  float    targetC;
+  bool     heating;  // пушка греет — погреб не проветриваем
+  bool     mainsOk;
+  bool     stopped;
+  OpMode   mode;
+};
+
+class CellarFanController {
+ public:
+  explicit CellarFanController(const CellarFanParams& p) : p_(p) {}
+  bool step(const CellarFanInputs& in);
+  bool on() const { return on_; }
+
+ private:
+  CellarFanParams p_;
+  bool     on_ = false, started_ = false;
+  uint32_t lastSwitch_ = 0, hourStart_ = 0, onThisHour_ = 0, lastStep_ = 0;
+};
+
 // ---------------- Тревоги ----------------
 enum class AlarmEvent : uint8_t { None, Raise, Repeat, Clear };
 

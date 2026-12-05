@@ -153,6 +153,52 @@ bool VentController::step(const VentInputs& in) {
   return on_;
 }
 
+// ---------------- CellarFanController ----------------
+
+bool CellarFanController::step(const CellarFanInputs& in) {
+  const uint32_t now = in.nowS;
+  if (!started_) {
+    started_ = true;
+    hourStart_ = now;
+    lastStep_ = now;
+    lastSwitch_ = now;
+  }
+  if (on_) onThisHour_ += now - lastStep_;
+  lastStep_ = now;
+  if (now - hourStart_ >= 3600) {
+    hourStart_ = now;
+    onThisHour_ = 0;
+  }
+
+  bool want = on_;
+  bool immediate = false;
+  if (!in.installed || !in.mainsOk || in.stopped || in.mode == OpMode::Off) {
+    want = false;
+    immediate = true;
+  } else if (in.mode == OpMode::On) {
+    want = true;
+    immediate = true;
+  } else if (!in.sensorsOk || in.heating) {
+    want = false;
+    immediate = true;
+  } else {
+    const bool cellarCanVent = in.cellarC >= in.targetC && in.cellarRh > p_.cellarRhMin;
+    if (in.garageRh > p_.garageRhOn && cellarCanVent) want = true;
+    else if (in.garageRh < p_.garageRhOff || in.cellarC < in.targetC - 0.5f || in.cellarRh < p_.cellarRhMin - 2.0f)
+      want = false;
+    if (want && onThisHour_ >= p_.maxOnPerHourS) {
+      want = false;
+      immediate = true;
+    }
+  }
+
+  if (want != on_ && (immediate || now - lastSwitch_ >= p_.minSwitchS)) {
+    on_ = want;
+    lastSwitch_ = now;
+  }
+  return on_;
+}
+
 // ---------------- AlarmTracker ----------------
 
 AlarmEvent AlarmTracker::update(bool cond, bool clearCond, uint32_t nowS, uint32_t holdS, uint32_t repeatS) {

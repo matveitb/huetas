@@ -69,6 +69,16 @@ SmsCommand parseCommand(const std::string& normalized) {
     c.type = CmdType::Reboot;
   } else if (oneOf(a, {"датчики", "sensors"})) {
     c.type = CmdType::Sensors;
+  } else if ((oneOf(a, {"вытяжка", "fan", "vent"}) && w.size() >= 3 &&
+              (startsWith(w[1], "погреб") || w[1] == "cellar")) ||
+             oneOf(a, {"труба", "cellarfan"})) {
+    // «вытяжка погреба вкл», «труба авто» — кулер в трубе погреба
+    const std::string& modeWord = oneOf(a, {"труба", "cellarfan"}) ? (w.size() >= 2 ? w[1] : a) : w[2];
+    const int m = parseMode(modeWord);
+    if (m != 99) {
+      c.type = CmdType::CellarFanMode;
+      c.mode = m;
+    }
   } else if (oneOf(a, {"обогрев", "heat", "пушка"}) || oneOf(a, {"вытяжка", "fan", "vent"})) {
     const bool isHeat = oneOf(a, {"обогрев", "heat", "пушка"});
     if (w.size() >= 2) {
