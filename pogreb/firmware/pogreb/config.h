@@ -128,7 +128,7 @@ static const uint32_t PSU_OFF_DELAY_MS   = 20000;   // выключить бло
 
 // ---------------- Кулер в трубе погреба (реле 4, по желанию) ----------------
 // Помогает тяге, чтобы сырость погреба уходила на улицу, а не в гараж.
-static const bool     CELLAR_FAN_INSTALLED       = false;  // поставьте true, когда подключите
+static const bool     CELLAR_FAN_INSTALLED       = true;   // кулер в трубе погреба на реле 4
 static const float    CELLAR_FAN_GARAGE_RH_ON    = 65.0f;  // включать, если в гараже влажнее
 static const float    CELLAR_FAN_GARAGE_RH_OFF   = 58.0f;
 static const float    CELLAR_FAN_CELLAR_RH_MIN   = 85.0f;  // не пересушивать овощи
